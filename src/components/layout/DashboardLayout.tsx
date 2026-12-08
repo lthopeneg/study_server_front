@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Outlet, Link, useNavigate } from 'react-router-dom';
+import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { api } from '../../services/api';
-import logoImg from '../../assets/logo.png'
+import logoImg from '../../assets/logo.png';
 
 const DashboardLayout = () => {
     // Zustand 스토어에서 정보 꺼내오기
     const { username, expiresAt, logout, extendSession } = useAuthStore();
     const navigate = useNavigate();
+    const location = useLocation();
+    const isLearningPage = location.pathname.startsWith('/learning');
 
     // 남은 시간을 초(Second) 단위로 저장하는 임시 State
     const [timeLeft, setTimeLeft] = useState<number>(0);
@@ -69,10 +71,34 @@ const DashboardLayout = () => {
     };
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', backgroundColor: '#f8fafc', fontFamily: 'sans-serif' }}>
-            <nav style={{ position: 'sticky', top: 0, zIndex: 1000, display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'white', color: '#334155', padding: '1rem 2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
+        <div
+            style={{
+                display: 'flex',
+                flexDirection: 'column',
+                height: isLearningPage ? '100dvh' : undefined,
+                minHeight: '100vh',
+                overflow: isLearningPage ? 'hidden' : undefined,
+                backgroundColor: '#f8fafc',
+                fontFamily: 'sans-serif',
+            }}
+        >
+            <nav
+                style={{
+                    position: 'sticky',
+                    top: 0,
+                    zIndex: 1000,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    backgroundColor: 'white',
+                    color: '#334155',
+                    padding: isLearningPage ? '0.45rem 1.4rem' : '1rem 2rem',
+                    boxShadow: '0 2px 10px rgba(0,0,0,0.05)',
+                    flexShrink: 0,
+                }}
+            >
                 <Link to="/" style={{ color: '#38bdf8', textDecoration: 'none', fontSize: '1.5rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <img src={logoImg} alt="SECURECODE SPACE Logo" style={{ height: '98px', width: 'auto', objectFit: 'contain' }} />
+                    <img src={logoImg} alt="SECURECODE SPACE Logo" style={{ height: isLearningPage ? '54px' : '98px', width: 'auto', objectFit: 'contain' }} />
                 </Link>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
@@ -100,7 +126,17 @@ const DashboardLayout = () => {
                 </div>
             </nav>
 
-            <main style={{ flex: 1, padding: '2rem', width: '100%', boxSizing: 'border-box' }}>
+            <main
+                style={{
+                    flex: 1,
+                    minHeight: 0,
+                    padding: isLearningPage ? 0 : '2rem',
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    display: isLearningPage ? 'flex' : undefined,
+                    overflow: isLearningPage ? 'hidden' : undefined,
+                }}
+            >
                 <Outlet />
             </main>
         </div>

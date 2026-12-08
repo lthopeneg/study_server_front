@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   WEAKNESS_CATEGORIES,
@@ -6,13 +6,30 @@ import {
   getTopicsByTrack,
   owaspTopics,
   weaknessTopics,
-  type LearningPageMode,
   type LearningTopic,
   type LearningTrackId,
 } from '../../data/learning';
 import LearningLabStudio from './Learning/LearningLabStudio';
 import LearningTheoryView from './Learning/LearningTheoryView';
 import './Learning.css';
+
+type SlidePage = 1 | 2 | 3 | 4 | 5;
+
+const SLIDE_META: { page: SlidePage; short: string; label: string }[] = [
+  { page: 1, short: '개념·흐름', label: '1/5 · 핵심 개념과 발생 흐름' },
+  { page: 2, short: '코드 비교', label: '2/5 · 취약 vs 안전 코드 비교' },
+  { page: 3, short: '공격 재현', label: '3/5 · 미니 실습 1 (공격 재현)' },
+  { page: 4, short: '원인 진단', label: '4/5 · 미니 실습 2 (원인 진단)' },
+  { page: 5, short: '패치 검증', label: '5/5 · 미니 실습 3 (BEFORE → AFTER)' },
+];
+
+const parseSlidePage = (raw?: string): SlidePage => {
+  if (raw === '2') return 2;
+  if (raw === '3' || raw === 'lab') return 3;
+  if (raw === '4') return 4;
+  if (raw === '5') return 5;
+  return 1;
+};
 
 const STORAGE_KEY = 'scs_learning_completed_v2';
 
@@ -21,7 +38,9 @@ const loadCompletedIds = (): string[] => {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string')
+      : [];
   } catch {
     return [];
   }
@@ -35,9 +54,10 @@ const Learning = () => {
     () => findTopic(params.track, params.topicId),
     [params.track, params.topicId],
   );
-  const currentMode: LearningPageMode = params.mode === 'lab' ? 'lab' : 'theory';
+  const currentPage: SlidePage = parseSlidePage(params.mode);
   const activeTrack: LearningTrackId = currentTopic.track;
 
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [completedIds, setCompletedIds] = useState<string[]>(loadCompletedIds);
   const [searchQuery, setSearchQuery] = useState('');
   const [openCategories, setOpenCategories] = useState<Record<string, boolean>>(() => {
@@ -47,11 +67,6 @@ const Learning = () => {
     });
     return initial;
   });
-
-  useEffect(() => {
-    document.body.classList.add('learning-classroom-open');
-    return () => document.body.classList.remove('learning-classroom-open');
-  }, []);
 
   const completedSet = useMemo(() => new Set(completedIds), [completedIds]);
 
@@ -74,14 +89,17 @@ const Learning = () => {
     persistCompleted(completedIds.filter((id) => !trackTopicIds.has(id)));
   };
 
-  const goToTopic = (topic: LearningTopic, mode: LearningPageMode = 'theory') => {
-    navigate(`/learning/${topic.track}/${topic.id}/${mode}`);
-  };
+  const goToPage = useCallback(
+    (topic: LearningTopic, page: SlidePage = 1) => {
+      navigate(`/learning/${topic.track}/${topic.id}/${page}`);
+    },
+    [navigate],
+  );
 
   const switchTrack = (nextTrack: LearningTrackId) => {
     setSearchQuery('');
     const list = getTopicsByTrack(nextTrack);
-    goToTopic(list[0], 'theory');
+    goToPage(list[0], 1);
   };
 
   const trackTopics = getTopicsByTrack(activeTrack);
@@ -91,6 +109,33 @@ const Learning = () => {
     currentIndex >= 0 && currentIndex < trackTopics.length - 1
       ? trackTopics[currentIndex + 1]
       : null;
+
+  const movePrevPage = useCallback(() => {
+    if (currentPage > 1) {
+      goToPage(currentTopic, (currentPage - 1) as SlidePage);
+    } else if (prevTopic) {
+      goToPage(prevTopic, 5);
+    }
+  }, [currentPage, currentTopic, goToPage, prevTopic]);
+
+  const moveNextPage = useCallback(() => {
+    if (currentPage < 5) {
+      goToPage(currentTopic, (currentPage + 1) as SlidePage);
+    } else if (nextTopic) {
+      goToPage(nextTopic, 1);
+    }
+  }, [currentPage, currentTopic, goToPage, nextTopic]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (event.key === 'ArrowLeft') movePrevPage();
+      if (event.key === 'ArrowRight') moveNextPage();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [moveNextPage, movePrevPage]);
 
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
   const filteredTopics = useMemo(() => {
@@ -109,197 +154,205 @@ const Learning = () => {
     setOpenCategories((prev) => ({ ...prev, [category]: !prev[category] }));
   };
 
+  const currentMeta = SLIDE_META[currentPage - 1];
+
   return (
-    <div className="learning-classroom">
-      <aside className="learning-sidebar" aria-label="학습 트랙 및 주제 목록">
-        <header className="learning-sidebar__heading">
-          <span>SECURECODE LEARNING STUDIO</span>
-          <h1>보안 이론 · 미니 실습</h1>
-          <p>핵심 이론을 확인하고 다음 페이지에서 직접 공격·방어를 실습합니다.</p>
-        </header>
-
-        <div className="learning-track-tabs" role="tablist" aria-label="학습 트랙 선택">
-          <button
-            aria-selected={activeTrack === 'owasp'}
-            className={`learning-track-tab${activeTrack === 'owasp' ? ' is-active' : ''}`}
-            onClick={() => switchTrack('owasp')}
-            role="tab"
-            type="button"
-          >
-            <strong>OWASP Top 10</strong>
-            <small>{owaspTopics.length}개 위험</small>
-          </button>
-          <button
-            aria-selected={activeTrack === 'weakness'}
-            className={`learning-track-tab${activeTrack === 'weakness' ? ' is-active' : ''}`}
-            onClick={() => switchTrack('weakness')}
-            role="tab"
-            type="button"
-          >
-            <strong>보안약점 49개</strong>
-            <small>{weaknessTopics.length}개 항목</small>
-          </button>
-        </div>
-
-        <div className="learning-progress-card">
-          <div className="learning-progress-card__row">
-            <span>{activeTrack === 'owasp' ? 'OWASP 실습 완료' : '49개 약점 실습 완료'}</span>
-            <strong>{progressPercent}%</strong>
+    <div className={`learning-classroom${sidebarOpen ? '' : ' is-sidebar-collapsed'}`}>
+      {sidebarOpen && (
+        <aside className="learning-sidebar" aria-label="학습 트랙 및 주제 목록">
+          <div className="learning-sidebar__top">
+            <span className="learning-sidebar__eyebrow">LEARNING STUDIO</span>
+            <button
+              aria-label="사이드바 접기"
+              className="learning-sidebar__collapse"
+              onClick={() => setSidebarOpen(false)}
+              title="목록 접기"
+              type="button"
+            >
+              ◀
+            </button>
           </div>
-          <div className="learning-progress-track" aria-hidden="true">
-            <span style={{ width: `${progressPercent}%` }} />
+
+          <div className="learning-track-tabs" role="tablist" aria-label="학습 트랙 선택">
+            <button
+              aria-selected={activeTrack === 'owasp'}
+              className={`learning-track-tab${activeTrack === 'owasp' ? ' is-active' : ''}`}
+              onClick={() => switchTrack('owasp')}
+              role="tab"
+              type="button"
+            >
+              <strong>OWASP 10</strong>
+              <small>{owaspTopics.length}개</small>
+            </button>
+            <button
+              aria-selected={activeTrack === 'weakness'}
+              className={`learning-track-tab${activeTrack === 'weakness' ? ' is-active' : ''}`}
+              onClick={() => switchTrack('weakness')}
+              role="tab"
+              type="button"
+            >
+              <strong>보안약점 49</strong>
+              <small>{weaknessTopics.length}개</small>
+            </button>
           </div>
-          <div className="learning-progress-card__foot">
-            <small>
-              {trackCompletedCount} / {trackTopics.length} 완료 · 브라우저 로컬 기록
-            </small>
-            {trackCompletedCount > 0 && (
-              <button
-                className="learning-progress-reset"
-                onClick={resetTrackProgress}
-                type="button"
-              >
-                초기화
-              </button>
-            )}
-          </div>
-        </div>
 
-        <label className="learning-search">
-          <span className="sr-only">학습 주제 검색</span>
-          <input
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={
-              activeTrack === 'owasp'
-                ? 'A01~A10, 인젝션, 인증 검색...'
-                : 'SQL, XSS, CWE-89, 분류 검색...'
-            }
-            type="search"
-            value={searchQuery}
-          />
-        </label>
-
-        <nav className="learning-course-list" aria-label="주제 목록">
-          {filteredTopics.length === 0 && (
-            <p className="learning-empty">검색 조건에 맞는 항목이 없습니다.</p>
-          )}
-
-          {activeTrack === 'owasp' ? (
-            <div className="learning-flat-list">
-              {filteredTopics.map((item) => {
-                const active = item.id === currentTopic.id;
-                const done = completedSet.has(item.id);
-                return (
-                  <button
-                    aria-current={active ? 'page' : undefined}
-                    className={`learning-lesson${active ? ' is-active' : ''}${done ? ' is-complete' : ''}`}
-                    key={item.id}
-                    onClick={() => goToTopic(item, 'theory')}
-                    type="button"
-                  >
-                    <span className="learning-lesson__num">{done ? '✓' : item.code}</span>
-                    <span className="learning-lesson__text">
-                      <strong>{item.title}</strong>
-                      <small>{item.cwe ?? `${item.estimatedMinutes}분`}</small>
-                    </span>
-                  </button>
-                );
-              })}
+          <div className="learning-progress-card">
+            <div className="learning-progress-card__row">
+              <span>{trackCompletedCount}/{trackTopics.length} 완료</span>
+              <strong>{progressPercent}%</strong>
             </div>
-          ) : (
-            WEAKNESS_CATEGORIES.map((category, catIdx) => {
-              const items = filteredTopics.filter((item) => item.category === category);
-              if (items.length === 0) return null;
-              const isOpen = Boolean(normalizedQuery) || openCategories[category] !== false;
-              const catDoneCount = items.filter((item) => completedSet.has(item.id)).length;
-              return (
-                <section className={`learning-course${isOpen ? ' is-expanded' : ''}`} key={category}>
-                  <button
-                    aria-expanded={isOpen}
-                    className="learning-course__trigger"
-                    onClick={() => toggleCategory(category)}
-                    type="button"
-                  >
-                    <span className="learning-course__order">{String(catIdx + 1).padStart(2, '0')}</span>
-                    <span className="learning-course__title">
-                      <strong>{category}</strong>
-                      <small>
-                        {catDoneCount}/{items.length} 완료
-                      </small>
-                    </span>
-                    <span className="learning-course__chevron" aria-hidden="true">⌄</span>
-                  </button>
-                  {isOpen && (
-                    <div className="learning-course__lessons">
-                      {items.map((item) => {
-                        const active = item.id === currentTopic.id;
-                        const done = completedSet.has(item.id);
-                        return (
-                          <button
-                            aria-current={active ? 'page' : undefined}
-                            className={`learning-lesson${active ? ' is-active' : ''}${done ? ' is-complete' : ''}`}
-                            key={item.id}
-                            onClick={() => goToTopic(item, 'theory')}
-                            type="button"
-                          >
-                            <span className="learning-lesson__num">{done ? '✓' : item.code}</span>
-                            <span className="learning-lesson__text">
-                              <strong>{item.title}</strong>
-                              <small>{item.cwe}</small>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
-              );
-            })
-          )}
-        </nav>
-      </aside>
+            <div className="learning-progress-track" aria-hidden="true">
+              <span style={{ width: `${progressPercent}%` }} />
+            </div>
+            <div className="learning-progress-card__foot">
+              <small>브라우저 로컬 기록</small>
+              {trackCompletedCount > 0 && (
+                <button
+                  className="learning-progress-reset"
+                  onClick={resetTrackProgress}
+                  type="button"
+                >
+                  초기화
+                </button>
+              )}
+            </div>
+          </div>
+
+          <label className="learning-search">
+            <span className="sr-only">학습 주제 검색</span>
+            <input
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={activeTrack === 'owasp' ? 'A01~A10 검색...' : 'SQL, XSS, CWE 검색...'}
+              type="search"
+              value={searchQuery}
+            />
+          </label>
+
+          <nav className="learning-course-list" aria-label="주제 목록">
+            {filteredTopics.length === 0 && (
+              <p className="learning-empty">검색 결과가 없습니다.</p>
+            )}
+
+            {activeTrack === 'owasp' ? (
+              <div className="learning-flat-list">
+                {filteredTopics.map((item) => {
+                  const active = item.id === currentTopic.id;
+                  const done = completedSet.has(item.id);
+                  return (
+                    <button
+                      aria-current={active ? 'page' : undefined}
+                      className={`learning-lesson${active ? ' is-active' : ''}${done ? ' is-complete' : ''}`}
+                      key={item.id}
+                      onClick={() => goToPage(item, 1)}
+                      type="button"
+                    >
+                      <span className="learning-lesson__num">{done ? '✓' : item.code}</span>
+                      <span className="learning-lesson__text">
+                        <strong>{item.title}</strong>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              WEAKNESS_CATEGORIES.map((category, catIdx) => {
+                const items = filteredTopics.filter((item) => item.category === category);
+                if (items.length === 0) return null;
+                const isOpen = Boolean(normalizedQuery) || openCategories[category] !== false;
+                const catDoneCount = items.filter((item) => completedSet.has(item.id)).length;
+                return (
+                  <section className={`learning-course${isOpen ? ' is-expanded' : ''}`} key={category}>
+                    <button
+                      aria-expanded={isOpen}
+                      className="learning-course__trigger"
+                      onClick={() => toggleCategory(category)}
+                      type="button"
+                    >
+                      <span className="learning-course__order">{String(catIdx + 1).padStart(2, '0')}</span>
+                      <span className="learning-course__title">
+                        <strong>{category}</strong>
+                        <small>{catDoneCount}/{items.length}</small>
+                      </span>
+                      <span className="learning-course__chevron" aria-hidden="true">⌄</span>
+                    </button>
+                    {isOpen && (
+                      <div className="learning-course__lessons">
+                        {items.map((item) => {
+                          const active = item.id === currentTopic.id;
+                          const done = completedSet.has(item.id);
+                          return (
+                            <button
+                              aria-current={active ? 'page' : undefined}
+                              className={`learning-lesson${active ? ' is-active' : ''}${done ? ' is-complete' : ''}`}
+                              key={item.id}
+                              onClick={() => goToPage(item, 1)}
+                              type="button"
+                            >
+                              <span className="learning-lesson__num">{done ? '✓' : item.code}</span>
+                              <span className="learning-lesson__text">
+                                <strong>{item.title}</strong>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                );
+              })
+            )}
+          </nav>
+        </aside>
+      )}
 
       <main className="learning-stage">
         <header className="learning-stage__header">
-          <div className="learning-stage__title">
-            <span>
-              {activeTrack === 'owasp' ? 'OWASP Top 10:2025' : `보안약점 49개 · ${currentTopic.category}`}
-            </span>
-            <strong>
-              {currentTopic.code} · {currentTopic.title}
-            </strong>
+          <div className="learning-stage__left">
+            {!sidebarOpen && (
+              <button
+                aria-label="사이드바 펼치기"
+                className="learning-sidebar-open-btn"
+                onClick={() => setSidebarOpen(true)}
+                type="button"
+              >
+                ☰ 목록
+              </button>
+            )}
+            <div className="learning-stage__title">
+              <span>
+                {activeTrack === 'owasp' ? 'OWASP Top 10:2025' : `보안약점 49개 · ${currentTopic.category}`}
+              </span>
+              <strong>
+                {currentTopic.code} · {currentTopic.title}
+              </strong>
+            </div>
           </div>
 
-          <div className="learning-mode-stepper" role="tablist" aria-label="이론 및 실습 페이지 전환">
-            <button
-              aria-selected={currentMode === 'theory'}
-              className={`learning-mode-btn${currentMode === 'theory' ? ' is-active' : ''}`}
-              onClick={() => goToTopic(currentTopic, 'theory')}
-              role="tab"
-              type="button"
-            >
-              <span>1</span> 핵심 이론
-            </button>
-            <span className="learning-mode-sep" aria-hidden="true">→</span>
-            <button
-              aria-selected={currentMode === 'lab'}
-              className={`learning-mode-btn${currentMode === 'lab' ? ' is-active' : ''}`}
-              onClick={() => goToTopic(currentTopic, 'lab')}
-              role="tab"
-              type="button"
-            >
-              <span>2</span> 미니 실습
-            </button>
-          </div>
+          <nav className="learning-slide-nav" aria-label="주제 내 페이지 이동">
+            {SLIDE_META.map((item) => (
+              <button
+                aria-current={currentPage === item.page ? 'step' : undefined}
+                className={`learning-slide-pill${currentPage === item.page ? ' is-active' : ''}${
+                  item.page >= 3 ? ' is-lab' : ''
+                }`}
+                key={item.page}
+                onClick={() => goToPage(currentTopic, item.page)}
+                type="button"
+              >
+                <span>{item.page}</span>
+                {item.short}
+              </button>
+            ))}
+          </nav>
         </header>
 
         <div className="learning-stage__viewport">
-          {currentMode === 'theory' ? (
+          {currentPage <= 2 ? (
             <LearningTheoryView
               isCompleted={completedSet.has(currentTopic.id)}
               key={`theory-${currentTopic.id}`}
-              onSelectTopic={(topic) => goToTopic(topic, 'theory')}
-              onStartLab={() => goToTopic(currentTopic, 'lab')}
+              onSelectTopic={(topic) => goToPage(topic, 1)}
+              page={currentPage as 1 | 2}
               topic={currentTopic}
             />
           ) : (
@@ -307,11 +360,11 @@ const Learning = () => {
               hasNextTopic={Boolean(nextTopic)}
               isCompleted={completedSet.has(currentTopic.id)}
               key={`lab-${currentTopic.id}`}
-              onBackToTheory={() => goToTopic(currentTopic, 'theory')}
               onComplete={() => markTopicCompleted(currentTopic.id)}
               onNextTopic={() => {
-                if (nextTopic) goToTopic(nextTopic, 'theory');
+                if (nextTopic) goToPage(nextTopic, 1);
               }}
+              page={currentPage as 3 | 4 | 5}
               topic={currentTopic}
             />
           )}
@@ -319,39 +372,26 @@ const Learning = () => {
 
         <footer className="learning-stage__controls">
           <button
-            disabled={!prevTopic}
-            onClick={() => prevTopic && goToTopic(prevTopic, 'theory')}
+            disabled={currentPage === 1 && !prevTopic}
+            onClick={movePrevPage}
             type="button"
           >
-            ← 이전 주제
+            {currentPage > 1 ? `← 이전 (${SLIDE_META[currentPage - 2].short})` : '← 이전 주제'}
           </button>
-          <div>
-            <strong>
-              {currentMode === 'theory' ? '1페이지 · 핵심 이론' : '2페이지 · 인터랙티브 미니 실습'}
-            </strong>
-            <span>
-              {currentMode === 'theory'
-                ? '이론을 확인한 뒤 다음 페이지에서 공격·방어를 직접 실습하세요.'
-                : 'Step 1 공격 재현 → Step 2 진단 → Step 3 패치 재검증 순으로 진행합니다.'}
-            </span>
+
+          <div className="learning-stage__pager">
+            <strong>{currentMeta.label}</strong>
+            <span>키보드 ← / → 로도 페이지를 넘길 수 있습니다</span>
           </div>
-          {currentMode === 'theory' ? (
-            <button
-              className="learning-stage__cta-next"
-              onClick={() => goToTopic(currentTopic, 'lab')}
-              type="button"
-            >
-              미니 실습으로 →
-            </button>
-          ) : (
-            <button
-              disabled={!nextTopic}
-              onClick={() => nextTopic && goToTopic(nextTopic, 'theory')}
-              type="button"
-            >
-              다음 주제 →
-            </button>
-          )}
+
+          <button
+            className="learning-stage__cta-next"
+            disabled={currentPage === 5 && !nextTopic}
+            onClick={moveNextPage}
+            type="button"
+          >
+            {currentPage < 5 ? `다음 (${SLIDE_META[currentPage].short}) →` : '다음 주제 →'}
+          </button>
         </footer>
       </main>
     </div>
