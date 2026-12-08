@@ -163,6 +163,8 @@ function App() {
           {/* <Outlet /> 자리에 쏙쏙 들어갈 하위 라우트들 (Nested Routes) */}
           <Route index element={<DashboardHome />} /> 
           <Route path="learning" element={<Learning />} />
+          <Route path="learning/:track/:topicId" element={<Learning />} />
+          <Route path="learning/:track/:topicId/:mode" element={<Learning />} />
           <Route path="practice" element={<PracticeLayout />}>
             <Route index element={<Navigate to="python" replace />} />
             <Route path="python" element={<ProblemList language="Python" />} />
