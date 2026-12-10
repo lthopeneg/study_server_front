@@ -22,6 +22,59 @@ interface DailyMain {
     selection_reason: string;
 }
 
+interface MarkdownAstNode {
+    type: string;
+    value?: string;
+    children?: MarkdownAstNode[];
+}
+
+const UNPARSED_BOLD_PATTERN = /(?<!\*)\*\*(?!\*|\s)((?:[^\n*]|\*(?!\*))+?(?<!\s))\*\*(?!\*)/g;
+
+const remarkKoreanBold = () => (tree: MarkdownAstNode) => {
+    const walk = (node: MarkdownAstNode) => {
+        if (!Array.isArray(node.children)) return;
+        if (node.type === 'code' || node.type === 'inlineCode' || node.type === 'strong') return;
+
+        const nextChildren: MarkdownAstNode[] = [];
+        for (const child of node.children) {
+            if (child.type === 'text' && typeof child.value === 'string' && child.value.includes('**')) {
+                UNPARSED_BOLD_PATTERN.lastIndex = 0;
+                let lastIndex = 0;
+                let match: RegExpExecArray | null;
+                let changed = false;
+
+                while ((match = UNPARSED_BOLD_PATTERN.exec(child.value)) !== null) {
+                    changed = true;
+                    if (match.index > lastIndex) {
+                        nextChildren.push({ type: 'text', value: child.value.slice(lastIndex, match.index) });
+                    }
+                    nextChildren.push({
+                        type: 'strong',
+                        children: [{ type: 'text', value: match[1] }],
+                    });
+                    lastIndex = UNPARSED_BOLD_PATTERN.lastIndex;
+                }
+
+                if (changed) {
+                    if (lastIndex < child.value.length) {
+                        nextChildren.push({ type: 'text', value: child.value.slice(lastIndex) });
+                    }
+                    continue;
+                }
+            }
+
+            walk(child);
+            nextChildren.push(child);
+        }
+
+        node.children = nextChildren;
+    };
+
+    walk(tree);
+};
+
+const NEWS_REMARK_PLUGINS = [remarkKoreanBold];
+
 const BookmarkIcon = ({ active }: { active: boolean }) => (
     <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M6.5 4.75A1.75 1.75 0 0 1 8.25 3h7.5a1.75 1.75 0 0 1 1.75 1.75v15l-5.5-3.6-5.5 3.6v-15Z" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
@@ -449,7 +502,7 @@ const SecurityNews = () => {
                                         {dailyMain.title}
                                     </h1>
                                     <div style={{ lineHeight: '1.8', color: '#334155', fontSize: '1.05rem' }}>
-                                        <ReactMarkdown>
+                                        <ReactMarkdown remarkPlugins={NEWS_REMARK_PLUGINS}>
                                             {dailyMain.content_md.replace(/(?<!\])\((https?:\/\/[^\s)]+)\)/g, '(<$1>)')}
                                         </ReactMarkdown>
                                     </div>
