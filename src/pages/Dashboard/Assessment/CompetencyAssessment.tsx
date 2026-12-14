@@ -1,241 +1,154 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  ASSESSMENT_EXAMS,
+  type AssessmentExam,
+  type AssessmentQuestion,
+} from '../../../data/assessmentExams';
 import './CompetencyAssessment.css';
 
-type QuestionType = 'multiple-choice' | 'subjective';
+const EMPTY_ANSWERS: Record<number, string> = {};
+const EMPTY_FLAGS: number[] = [];
 
-interface SampleQuestion {
-  id: number;
-  type: QuestionType;
-  section: string;
-  points: number;
-  title: string;
-  prompt: string;
-  referenceNote?: string;
-  options?: { key: string; label: string }[];
-  placeholder?: string;
-}
+const normalizeAnswer = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
 
-const SAMPLE_QUESTIONS: SampleQuestion[] = [
-  {
-    id: 1,
-    type: 'multiple-choice',
-    section: '영역 A · 객관식 샘플',
-    points: 10,
-    title: '샘플 문항 1 (객관식 틀)',
-    prompt:
-      '이 영역에는 평가 문항의 본문과 지시사항이 표시됩니다. 추후 실제 역량 평가 문항 데이터로 교체할 수 있도록 기본 레이아웃을 구성한 상태입니다.',
-    referenceNote: '참고 자료 / 코드 스니펫 / 시나리오 박스 영역 (필요 시 표시)',
-    options: [
-      { key: '1', label: '보기 1 — 첫 번째 선택지 예시 영역' },
-      { key: '2', label: '보기 2 — 두 번째 선택지 예시 영역' },
-      { key: '3', label: '보기 3 — 세 번째 선택지 예시 영역' },
-      { key: '4', label: '보기 4 — 네 번째 선택지 예시 영역' },
-    ],
-  },
-  {
-    id: 2,
-    type: 'multiple-choice',
-    section: '영역 A · 객관식 샘플',
-    points: 10,
-    title: '샘플 문항 2 (객관식 틀)',
-    prompt:
-      '객관식 문항의 지문이 들어가는 영역입니다. 긴 지문이나 표, 이미지가 들어오더라도 문제 영역 내부에서 독립적으로 스크롤됩니다.',
-    options: [
-      { key: '1', label: '보기 1 — 선택지 텍스트 자리' },
-      { key: '2', label: '보기 2 — 선택지 텍스트 자리' },
-      { key: '3', label: '보기 3 — 선택지 텍스트 자리' },
-      { key: '4', label: '보기 4 — 선택지 텍스트 자리' },
-    ],
-  },
-  {
-    id: 3,
-    type: 'subjective',
-    section: '영역 A · 주관식 샘플',
-    points: 10,
-    title: '샘플 문항 3 (주관식 틀)',
-    prompt:
-      '주관식(단답형/서술형) 문항의 지문이 표시되는 영역입니다. 하단 답안 영역에서 자유롭게 텍스트 답안을 입력할 수 있습니다.',
-    referenceNote: '예시 조건: 핵심 키워드 또는 판단 근거를 2~3문장으로 작성하는 형태',
-    placeholder: '여기에 주관식 답안을 입력하세요...',
-  },
-  {
-    id: 4,
-    type: 'multiple-choice',
-    section: '영역 A · 객관식 샘플',
-    points: 10,
-    title: '샘플 문항 4 (객관식 틀)',
-    prompt:
-      '문항 번호 그리드(1~10)를 클릭하거나 우측 하단의 이전/다음 버튼으로 문항 간 이동을 확인할 수 있습니다.',
-    options: [
-      { key: '1', label: '보기 1 — 선택지 예시' },
-      { key: '2', label: '보기 2 — 선택지 예시' },
-      { key: '3', label: '보기 3 — 선택지 예시' },
-      { key: '4', label: '보기 4 — 선택지 예시' },
-    ],
-  },
-  {
-    id: 5,
-    type: 'subjective',
-    section: '영역 A · 주관식 샘플',
-    points: 10,
-    title: '샘플 문항 5 (주관식 틀)',
-    prompt:
-      '코드 리뷰나 대응 방안 서술 등 서술형 역량 평가 문항을 배치할 수 있는 템플릿 영역입니다.',
-    placeholder: '답안 및 근거를 작성하세요...',
-  },
-  {
-    id: 6,
-    type: 'multiple-choice',
-    section: '영역 B · 객관식 샘플',
-    points: 10,
-    title: '샘플 문항 6 (객관식 틀)',
-    prompt:
-      '두 번째 행(6~10번) 문항 예시입니다. 좌측 사이드바에서 영역별 문항 목록이나 진행 현황을 확인할 수 있습니다.',
-    options: [
-      { key: '1', label: '보기 1 — 선택지 예시' },
-      { key: '2', label: '보기 2 — 선택지 예시' },
-      { key: '3', label: '보기 3 — 선택지 예시' },
-      { key: '4', label: '보기 4 — 선택지 예시' },
-    ],
-  },
-  {
-    id: 7,
-    type: 'subjective',
-    section: '영역 B · 주관식 샘플',
-    points: 10,
-    title: '샘플 문항 7 (주관식 틀)',
-    prompt:
-      '실무 상황 시나리오를 제시하고 응시자의 판단 내용을 입력받는 주관식 문항 자리입니다.',
-    referenceNote: '참고 시나리오 / 로그 / 코드 블록 슬롯',
-    placeholder: '분석 내용 또는 조치 방안을 입력하세요...',
-  },
-  {
-    id: 8,
-    type: 'multiple-choice',
-    section: '영역 B · 객관식 샘플',
-    points: 10,
-    title: '샘플 문항 8 (객관식 틀)',
-    prompt:
-      '상단의 문제 영역과 하단의 답안 영역이 분리되어 있어, 문항을 보면서 안정적으로 답안을 선택할 수 있습니다.',
-    options: [
-      { key: '1', label: '보기 1 — 선택지 예시' },
-      { key: '2', label: '보기 2 — 선택지 예시' },
-      { key: '3', label: '보기 3 — 선택지 예시' },
-      { key: '4', label: '보기 4 — 선택지 예시' },
-    ],
-  },
-  {
-    id: 9,
-    type: 'subjective',
-    section: '영역 B · 주관식 샘플',
-    points: 10,
-    title: '샘플 문항 9 (주관식 틀)',
-    prompt:
-      '단답형 또는 코드 조각 입력이 필요한 문항을 배치할 수 있는 주관식 템플릿 영역입니다.',
-    placeholder: '답안을 입력하세요...',
-  },
-  {
-    id: 10,
-    type: 'multiple-choice',
-    section: '영역 B · 객관식 샘플',
-    points: 10,
-    title: '샘플 문항 10 (객관식 틀)',
-    prompt:
-      '마지막 문항 예시입니다. 답안을 작성한 뒤 우측 하단의 제출 버튼으로 제출 흐름(확인 모달)을 확인할 수 있습니다.',
-    options: [
-      { key: '1', label: '보기 1 — 선택지 예시' },
-      { key: '2', label: '보기 2 — 선택지 예시' },
-      { key: '3', label: '보기 3 — 선택지 예시' },
-      { key: '4', label: '보기 4 — 선택지 예시' },
-    ],
-  },
-];
-
-type SidebarFilter = 'all' | 'unanswered' | 'flagged';
+const isQuestionCorrect = (question: AssessmentQuestion, userAnswer: string) => {
+  const normalized = normalizeAnswer(userAnswer);
+  if (!normalized) return false;
+  return question.acceptedAnswers.some((accepted) => normalizeAnswer(accepted) === normalized);
+};
 
 const CompetencyAssessment = () => {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<number, string>>({});
-  const [flaggedIds, setFlaggedIds] = useState<number[]>([]);
-  const [sidebarFilter, setSidebarFilter] = useState<SidebarFilter>('all');
+  const [activeExamId, setActiveExamId] = useState<string>(ASSESSMENT_EXAMS[0].id);
+  const [questionIndexByExam, setQuestionIndexByExam] = useState<Record<string, number>>({});
+  const [answersByExam, setAnswersByExam] = useState<Record<string, Record<number, string>>>({});
+  const [flaggedByExam, setFlaggedByExam] = useState<Record<string, number[]>>({});
+  const [submittedByExam, setSubmittedByExam] = useState<Record<string, boolean>>({});
   const [showSubmitModal, setShowSubmitModal] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
 
-  const currentQuestion = SAMPLE_QUESTIONS[currentIndex];
-  const currentAnswer = answers[currentQuestion.id] ?? '';
-  const isCurrentFlagged = flaggedIds.includes(currentQuestion.id);
-
-  const isAnswered = (questionId: number) => (answers[questionId] ?? '').trim().length > 0;
-
-  const answeredCount = useMemo(
-    () => SAMPLE_QUESTIONS.filter((q) => (answers[q.id] ?? '').trim().length > 0).length,
-    [answers],
+  const currentExam = useMemo(
+    () => ASSESSMENT_EXAMS.find((exam) => exam.id === activeExamId) ?? ASSESSMENT_EXAMS[0],
+    [activeExamId],
   );
-  const totalCount = SAMPLE_QUESTIONS.length;
-  const progressPercent = Math.round((answeredCount / totalCount) * 100);
+  const currentIndex = questionIndexByExam[currentExam.id] ?? 0;
+  const currentExamAnswers = answersByExam[currentExam.id] ?? EMPTY_ANSWERS;
+  const currentExamFlags = flaggedByExam[currentExam.id] ?? EMPTY_FLAGS;
+  const isCurrentExamSubmitted = Boolean(submittedByExam[currentExam.id]);
 
-  const filteredQuestions = useMemo(() => {
-    if (sidebarFilter === 'unanswered') {
-      return SAMPLE_QUESTIONS.filter((q) => (answers[q.id] ?? '').trim().length === 0);
+  const currentQuestion = currentExam.questions[currentIndex];
+  const currentAnswer = currentExamAnswers[currentQuestion.id] ?? '';
+  const isCurrentFlagged = currentExamFlags.includes(currentQuestion.id);
+
+  const getExamAnsweredCount = (exam: AssessmentExam) => {
+    const examAnswers = answersByExam[exam.id] ?? EMPTY_ANSWERS;
+    return exam.questions.filter((q) => (examAnswers[q.id] ?? '').trim().length > 0).length;
+  };
+
+  const getExamScoreSummary = (exam: AssessmentExam) => {
+    const examAnswers = answersByExam[exam.id] ?? EMPTY_ANSWERS;
+    let earnedPoints = 0;
+    let totalPoints = 0;
+    let correctCount = 0;
+
+    for (const q of exam.questions) {
+      totalPoints += q.points;
+      if (isQuestionCorrect(q, examAnswers[q.id] ?? '')) {
+        earnedPoints += q.points;
+        correctCount += 1;
+      }
     }
-    if (sidebarFilter === 'flagged') {
-      return SAMPLE_QUESTIONS.filter((q) => flaggedIds.includes(q.id));
-    }
-    return SAMPLE_QUESTIONS;
-  }, [answers, flaggedIds, sidebarFilter]);
+
+    return { earnedPoints, totalPoints, correctCount };
+  };
+
+  const isAnswered = (questionId: number) =>
+    (currentExamAnswers[questionId] ?? '').trim().length > 0;
+
+  const answeredCount = currentExam.questions.filter((q) => isAnswered(q.id)).length;
+  const totalCount = currentExam.questions.length;
+  const progressPercent = Math.round((answeredCount / totalCount) * 100);
+  const currentScoreSummary = getExamScoreSummary(currentExam);
+  const isCurrentCorrect = isQuestionCorrect(currentQuestion, currentAnswer);
+
+  const setCurrentIndex = (nextIndex: number) => {
+    setQuestionIndexByExam((prev) => ({
+      ...prev,
+      [currentExam.id]: nextIndex,
+    }));
+  };
+
+  const handleSelectExam = (examId: string) => {
+    setActiveExamId(examId);
+    setShowSubmitModal(false);
+  };
 
   const handleSelectAnswer = (value: string) => {
-    setAnswers((prev) => ({ ...prev, [currentQuestion.id]: value }));
+    if (isCurrentExamSubmitted) return;
+    setAnswersByExam((prev) => ({
+      ...prev,
+      [currentExam.id]: {
+        ...(prev[currentExam.id] ?? EMPTY_ANSWERS),
+        [currentQuestion.id]: value,
+      },
+    }));
   };
 
   const handleClearCurrentAnswer = () => {
-    setAnswers((prev) => {
-      const next = { ...prev };
-      delete next[currentQuestion.id];
-      return next;
+    if (isCurrentExamSubmitted) return;
+    setAnswersByExam((prev) => {
+      const nextExamAnswers = { ...(prev[currentExam.id] ?? EMPTY_ANSWERS) };
+      delete nextExamAnswers[currentQuestion.id];
+      return {
+        ...prev,
+        [currentExam.id]: nextExamAnswers,
+      };
     });
   };
 
   const handleToggleFlag = () => {
-    setFlaggedIds((prev) =>
-      prev.includes(currentQuestion.id)
-        ? prev.filter((id) => id !== currentQuestion.id)
-        : [...prev, currentQuestion.id],
-    );
+    setFlaggedByExam((prev) => {
+      const prevFlags = prev[currentExam.id] ?? EMPTY_FLAGS;
+      const nextFlags = prevFlags.includes(currentQuestion.id)
+        ? prevFlags.filter((id) => id !== currentQuestion.id)
+        : [...prevFlags, currentQuestion.id];
+      return {
+        ...prev,
+        [currentExam.id]: nextFlags,
+      };
+    });
   };
 
   const handlePrev = () => {
-    setCurrentIndex((prev) => Math.max(0, prev - 1));
+    setCurrentIndex(Math.max(0, currentIndex - 1));
   };
 
   const handleNext = () => {
-    setCurrentIndex((prev) => Math.min(totalCount - 1, prev + 1));
+    setCurrentIndex(Math.min(totalCount - 1, currentIndex + 1));
   };
 
   const handleConfirmSubmit = () => {
-    setSubmitted(true);
+    setSubmittedByExam((prev) => ({ ...prev, [currentExam.id]: true }));
     setShowSubmitModal(false);
   };
 
-  const handleResetDemo = () => {
-    setAnswers({});
-    setFlaggedIds([]);
+  const handleResetCurrentExam = () => {
+    setAnswersByExam((prev) => ({ ...prev, [currentExam.id]: {} }));
+    setFlaggedByExam((prev) => ({ ...prev, [currentExam.id]: [] }));
+    setSubmittedByExam((prev) => ({ ...prev, [currentExam.id]: false }));
     setCurrentIndex(0);
-    setSubmitted(false);
     setShowSubmitModal(false);
   };
 
   return (
     <div className={`assessment-shell${sidebarOpen ? '' : ' is-sidebar-collapsed'}`}>
-      {/* 왼쪽 사이드바 */}
+      {/* 왼쪽 사이드바: 정보처리기사 · SQLD · ADsP 시험 목록 */}
       {sidebarOpen && (
-        <aside className="assessment-sidebar" aria-label="역량 평가 사이드바">
+        <aside className="assessment-sidebar" aria-label="역량 평가 시험 목록">
           <div className="assessment-sidebar__top">
             <div>
-              <span className="assessment-sidebar__eyebrow">ASSESSMENT PROTOTYPE</span>
+              <span className="assessment-sidebar__eyebrow">CERTIFICATION ASSESSMENT</span>
               <h1 className="assessment-sidebar__title">역량 평가 시스템</h1>
             </div>
             <button
@@ -251,7 +164,7 @@ const CompetencyAssessment = () => {
 
           <div className="assessment-sidebar__summary">
             <div className="assessment-sidebar__summary-row">
-              <span>응답 진행률</span>
+              <span>{currentExam.title} 진행률</span>
               <strong>
                 {answeredCount} / {totalCount}
               </strong>
@@ -260,79 +173,55 @@ const CompetencyAssessment = () => {
               <span style={{ width: `${progressPercent}%` }} />
             </div>
             <div className="assessment-sidebar__meta">
-              <span>검토 표시 {flaggedIds.length}문항</span>
-              <span>{submitted ? '제출 완료(미리보기)' : '작성 중'}</span>
+              <span>검토 표시 {currentExamFlags.length}문항</span>
+              <span>
+                {isCurrentExamSubmitted
+                  ? `${currentScoreSummary.earnedPoints} / ${currentScoreSummary.totalPoints}점`
+                  : '응시 중'}
+              </span>
             </div>
           </div>
 
-          <div className="assessment-sidebar__filters" role="tablist" aria-label="문항 필터">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={sidebarFilter === 'all'}
-              className={`assessment-filter-btn${sidebarFilter === 'all' ? ' is-active' : ''}`}
-              onClick={() => setSidebarFilter('all')}
-            >
-              전체
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={sidebarFilter === 'unanswered'}
-              className={`assessment-filter-btn${sidebarFilter === 'unanswered' ? ' is-active' : ''}`}
-              onClick={() => setSidebarFilter('unanswered')}
-            >
-              미응답
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={sidebarFilter === 'flagged'}
-              className={`assessment-filter-btn${sidebarFilter === 'flagged' ? ' is-active' : ''}`}
-              onClick={() => setSidebarFilter('flagged')}
-            >
-              검토
-            </button>
+          <div className="assessment-sidebar__section-head">
+            <span>자격증 시험 목록</span>
+            <span>총 {ASSESSMENT_EXAMS.length}종</span>
           </div>
 
-          <nav className="assessment-sidebar__list" aria-label="문항 목차">
-            {filteredQuestions.length === 0 ? (
-              <p className="assessment-sidebar__empty">해당 조건의 문항이 없습니다.</p>
-            ) : (
-              filteredQuestions.map((question) => {
-                const idx = question.id - 1;
-                const answered = isAnswered(question.id);
-                const flagged = flaggedIds.includes(question.id);
-                const active = idx === currentIndex;
+          <nav className="assessment-sidebar__list" aria-label="시험 선택">
+            {ASSESSMENT_EXAMS.map((exam) => {
+              const active = exam.id === currentExam.id;
+              const examAnswered = getExamAnsweredCount(exam);
+              const examTotal = exam.questions.length;
+              const examSubmitted = Boolean(submittedByExam[exam.id]);
+              const scoreSummary = examSubmitted ? getExamScoreSummary(exam) : null;
 
-                return (
-                  <button
-                    key={question.id}
-                    type="button"
-                    className={`assessment-sidebar__item${active ? ' is-active' : ''}${answered ? ' is-answered' : ''}`}
-                    onClick={() => setCurrentIndex(idx)}
-                    aria-current={active ? 'step' : undefined}
-                  >
-                    <span className="assessment-sidebar__item-num">Q{question.id}</span>
-                    <span className="assessment-sidebar__item-info">
-                      <strong>{question.title}</strong>
-                      <small>{question.type === 'multiple-choice' ? '객관식' : '주관식'}</small>
-                    </span>
-                    <span className="assessment-sidebar__item-badges">
-                      {flagged && (
-                        <span className="assessment-dot assessment-dot--flag" title="검토 표시" />
-                      )}
-                      {answered && (
-                        <span
-                          className="assessment-dot assessment-dot--done"
-                          title="응답 완료"
-                        />
-                      )}
-                    </span>
-                  </button>
-                );
-              })
-            )}
+              return (
+                <button
+                  key={exam.id}
+                  type="button"
+                  className={`assessment-sidebar__item${active ? ' is-active' : ''}`}
+                  onClick={() => handleSelectExam(exam.id)}
+                  aria-current={active ? 'page' : undefined}
+                >
+                  <span className="assessment-sidebar__item-num">{exam.code}</span>
+                  <span className="assessment-sidebar__item-info">
+                    <strong>{exam.title}</strong>
+                    <small>{exam.subtitle}</small>
+                  </span>
+                  <span className="assessment-sidebar__item-status">
+                    {examSubmitted && scoreSummary ? (
+                      <span className="assessment-exam-pill is-done">
+                        {scoreSummary.earnedPoints}점
+                      </span>
+                    ) : (
+                      <span className="assessment-exam-pill">
+                        {examAnswered}/{examTotal}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
           </nav>
 
           <div className="assessment-sidebar__footer">
@@ -360,16 +249,17 @@ const CompetencyAssessment = () => {
                   onClick={() => setSidebarOpen(true)}
                   aria-label="사이드바 열기"
                 >
-                  ▶ 메뉴
+                  ▶ 시험 목록
                 </button>
               )}
+              <span className="assessment-exam-badge">{currentExam.title}</span>
               <span className="assessment-q-badge">문항 {currentQuestion.id}</span>
               <span
                 className={`assessment-type-badge assessment-type-badge--${currentQuestion.type}`}
               >
                 {currentQuestion.type === 'multiple-choice' ? '객관식' : '주관식'}
               </span>
-              <span className="assessment-section-tag">{currentQuestion.section}</span>
+              <span className="assessment-section-tag">{currentQuestion.category}</span>
             </div>
 
             <div className="assessment-pane-header__right">
@@ -389,10 +279,14 @@ const CompetencyAssessment = () => {
             <h2 className="assessment-question-title">{currentQuestion.title}</h2>
             <p className="assessment-question-prompt">{currentQuestion.prompt}</p>
 
-            {currentQuestion.referenceNote && (
-              <div className="assessment-reference-box">
-                <span className="assessment-reference-box__label">참고 자료 영역</span>
-                <p>{currentQuestion.referenceNote}</p>
+            {currentQuestion.codeSnippet && (
+              <div className="assessment-code-wrap">
+                <div className="assessment-code-header">
+                  <span>{currentQuestion.codeSnippet.language}</span>
+                </div>
+                <pre className="assessment-code-block">
+                  <code>{currentQuestion.codeSnippet.code}</code>
+                </pre>
               </div>
             )}
           </div>
@@ -404,9 +298,15 @@ const CompetencyAssessment = () => {
             <div className="assessment-zone-label">답안 영역</div>
             <div className="assessment-answer-header__actions">
               <span className="assessment-answer-status">
-                {isAnswered(currentQuestion.id) ? '답안 입력됨' : '미응답'}
+                {isCurrentExamSubmitted
+                  ? isCurrentCorrect
+                    ? '채점 결과: 정답'
+                    : '채점 결과: 오답'
+                  : isAnswered(currentQuestion.id)
+                    ? '답안 입력됨'
+                    : '미응답'}
               </span>
-              {isAnswered(currentQuestion.id) && (
+              {!isCurrentExamSubmitted && isAnswered(currentQuestion.id) && (
                 <button
                   type="button"
                   className="assessment-clear-btn"
@@ -423,13 +323,23 @@ const CompetencyAssessment = () => {
               <div className="assessment-options" role="radiogroup" aria-label="객관식 보기">
                 {currentQuestion.options.map((option) => {
                   const selected = currentAnswer === option.key;
+                  const isCorrectOption = currentQuestion.acceptedAnswers.includes(option.key);
+                  const gradeClass = isCurrentExamSubmitted
+                    ? isCorrectOption
+                      ? ' is-grade-correct'
+                      : selected
+                        ? ' is-grade-wrong'
+                        : ''
+                    : '';
+
                   return (
                     <button
                       key={option.key}
                       type="button"
                       role="radio"
                       aria-checked={selected}
-                      className={`assessment-option-card${selected ? ' is-selected' : ''}`}
+                      disabled={isCurrentExamSubmitted}
+                      className={`assessment-option-card${selected ? ' is-selected' : ''}${gradeClass}`}
                       onClick={() => handleSelectAnswer(option.key)}
                     >
                       <span className="assessment-option-card__key">{option.key}</span>
@@ -443,14 +353,28 @@ const CompetencyAssessment = () => {
                 <textarea
                   className="assessment-textarea"
                   value={currentAnswer}
+                  readOnly={isCurrentExamSubmitted}
                   onChange={(event) => handleSelectAnswer(event.target.value)}
                   placeholder={currentQuestion.placeholder ?? '여기에 답안을 입력하세요...'}
                   aria-label="주관식 답안 입력"
                 />
                 <div className="assessment-subjective__footer">
-                  <span>주관식 / 서술형 답안 입력 틀</span>
+                  <span>단답형 · 대소문자 및 불필요한 공백은 채점 시 자동 보정됩니다.</span>
                   <span>{currentAnswer.length}자</span>
                 </div>
+              </div>
+            )}
+
+            {isCurrentExamSubmitted && (
+              <div
+                className={`assessment-review-box${isCurrentCorrect ? ' is-correct' : ' is-wrong'}`}
+                role="status"
+              >
+                <div className="assessment-review-box__head">
+                  <strong>{isCurrentCorrect ? '✓ 정답입니다' : '✕ 오답입니다'}</strong>
+                  <span>정답: {currentQuestion.answerLabel}</span>
+                </div>
+                <p>{currentQuestion.explanation}</p>
               </div>
             )}
           </div>
@@ -461,23 +385,36 @@ const CompetencyAssessment = () => {
       <aside className="assessment-right-panel" aria-label="문항 이동 및 제출 패널">
         <div className="assessment-nav-pane">
           <div className="assessment-nav-header">
-            <h2>문항 번호</h2>
+            <h2>{currentExam.title} 문항</h2>
             <span>
-              {answeredCount}/{totalCount} 완료
+              {isCurrentExamSubmitted
+                ? `${currentScoreSummary.correctCount}/${totalCount} 정답`
+                : `${answeredCount}/${totalCount} 완료`}
             </span>
           </div>
 
+          <p className="assessment-exam-desc">{currentExam.description}</p>
+
           <div className="assessment-number-grid" role="list" aria-label="문항 번호 선택">
-            {SAMPLE_QUESTIONS.map((question, idx) => {
+            {currentExam.questions.map((question, idx) => {
               const active = idx === currentIndex;
               const answered = isAnswered(question.id);
-              const flagged = flaggedIds.includes(question.id);
+              const flagged = currentExamFlags.includes(question.id);
+              const correct = isQuestionCorrect(question, currentExamAnswers[question.id] ?? '');
+
+              const stateClass = isCurrentExamSubmitted
+                ? correct
+                  ? ' is-correct'
+                  : ' is-wrong'
+                : answered
+                  ? ' is-answered'
+                  : '';
 
               return (
                 <button
                   key={question.id}
                   type="button"
-                  className={`assessment-num-btn${active ? ' is-current' : ''}${answered ? ' is-answered' : ''}${flagged ? ' is-flagged' : ''}`}
+                  className={`assessment-num-btn${active ? ' is-current' : ''}${stateClass}${flagged ? ' is-flagged' : ''}`}
                   onClick={() => setCurrentIndex(idx)}
                   aria-label={`${question.id}번 문항으로 이동`}
                   aria-current={active ? 'step' : undefined}
@@ -493,29 +430,47 @@ const CompetencyAssessment = () => {
               <i className="assessment-legend__swatch is-current" />
               현재
             </span>
-            <span>
-              <i className="assessment-legend__swatch is-answered" />
-              응답
-            </span>
+            {isCurrentExamSubmitted ? (
+              <>
+                <span>
+                  <i className="assessment-legend__swatch is-answered" />
+                  정답
+                </span>
+                <span>
+                  <i className="assessment-legend__swatch is-wrong" />
+                  오답
+                </span>
+              </>
+            ) : (
+              <span>
+                <i className="assessment-legend__swatch is-answered" />
+                응답
+              </span>
+            )}
             <span>
               <i className="assessment-legend__swatch is-flagged" />
               검토
             </span>
-            <span>
-              <i className="assessment-legend__swatch" />
-              미응답
-            </span>
+            {!isCurrentExamSubmitted && (
+              <span>
+                <i className="assessment-legend__swatch" />
+                미응답
+              </span>
+            )}
           </div>
 
-          {submitted && (
+          {isCurrentExamSubmitted && (
             <div className="assessment-submitted-banner" role="status">
-              <strong>제출 미리보기 완료</strong>
+              <strong>
+                {currentExam.title} 채점 완료: {currentScoreSummary.earnedPoints} /{' '}
+                {currentScoreSummary.totalPoints}점
+              </strong>
               <p>
-                {totalCount}문항 중 {answeredCount}문항 응답 상태입니다. (현재 틀 단계로 서버에
-                저장되지 않습니다.)
+                {totalCount}문항 중 {currentScoreSummary.correctCount}문항 정답입니다. 각 문항을
+                클릭해 정답과 해설을 확인하세요.
               </p>
-              <button type="button" onClick={handleResetDemo}>
-                입력 초기화
+              <button type="button" onClick={handleResetCurrentExam}>
+                이 시험 다시 풀기
               </button>
             </div>
           )}
@@ -549,13 +504,23 @@ const CompetencyAssessment = () => {
             {isCurrentFlagged ? '검토 표시 해제' : '현재 문항 검토 표시'}
           </button>
 
-          <button
-            type="button"
-            className="assessment-btn assessment-btn--primary"
-            onClick={() => setShowSubmitModal(true)}
-          >
-            답안 제출
-          </button>
+          {isCurrentExamSubmitted ? (
+            <button
+              type="button"
+              className="assessment-btn assessment-btn--primary"
+              onClick={handleResetCurrentExam}
+            >
+              이 시험 다시 풀기
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="assessment-btn assessment-btn--primary"
+              onClick={() => setShowSubmitModal(true)}
+            >
+              답안 제출 · 채점
+            </button>
+          )}
         </div>
       </aside>
 
@@ -567,7 +532,7 @@ const CompetencyAssessment = () => {
           aria-labelledby="assessment-submit-title"
         >
           <div className="assessment-modal">
-            <h3 id="assessment-submit-title">역량 평가 답안 제출 (미리보기)</h3>
+            <h3 id="assessment-submit-title">{currentExam.title} 답안 제출 및 채점</h3>
             <p>
               전체 <strong>{totalCount}</strong>문항 중 <strong>{answeredCount}</strong>문항에
               답안을 입력했습니다.
@@ -579,7 +544,8 @@ const CompetencyAssessment = () => {
               )}
             </p>
             <p className="assessment-modal__note">
-              현재는 레이아웃 틀 확인 단계이므로 실제 서버 제출이나 채점은 수행되지 않습니다.
+              제출하면 즉시 자동 채점되며 문항별 정답과 해설을 확인할 수 있습니다. (현재는
+              브라우저 메모리에서만 동작하며 서버 DB에는 저장되지 않습니다.)
             </p>
             <div className="assessment-modal__actions">
               <button
@@ -594,7 +560,7 @@ const CompetencyAssessment = () => {
                 className="assessment-btn assessment-btn--primary"
                 onClick={handleConfirmSubmit}
               >
-                제출 확인
+                제출하고 채점
               </button>
             </div>
           </div>
