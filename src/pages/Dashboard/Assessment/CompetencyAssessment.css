@@ -133,13 +133,155 @@
 }
 
 .assessment-sidebar__list {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
   padding-right: 2px;
+}
+
+.assessment-sidebar__empty {
+  margin: 12px 6px;
+  color: #94a3b8;
+  font-size: 12px;
+  text-align: center;
+}
+
+.assessment-sidebar__error {
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.14);
+  color: #fecaca;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.assessment-sidebar__error p {
+  margin: 0 0 8px;
+}
+
+.assessment-sidebar__error button {
+  padding: 4px 10px;
+  border: 1px solid #f87171;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.6);
+  color: #ffffff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.assessment-mode-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid rgba(125, 211, 252, 0.16);
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.assessment-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.assessment-mode-tab {
+  padding: 6px 4px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.45);
+  color: #b4c3d6;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+}
+
+.assessment-mode-tab:hover {
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #ffffff;
+}
+
+.assessment-mode-tab.is-active {
+  border-color: #38bdf8;
+  background: rgba(14, 165, 233, 0.28);
+  color: #ffffff;
+}
+
+.assessment-round-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.assessment-random-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.assessment-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.assessment-chip {
+  flex: 1 1 auto;
+  padding: 5px 6px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.4);
+  color: #cbd5e1;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+}
+
+.assessment-chip:hover {
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #ffffff;
+}
+
+.assessment-chip.is-active {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.24);
+  color: #ecfdf5;
+}
+
+.assessment-draw-btn {
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  border-radius: 7px;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.3), rgba(37, 99, 235, 0.3));
+  color: #f0f9ff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.assessment-draw-btn:hover:not(:disabled) {
+  border-color: #7dd3fc;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.42), rgba(37, 99, 235, 0.42));
+}
+
+.assessment-draw-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .assessment-sidebar__item {
@@ -339,6 +481,26 @@
 .assessment-type-badge--subjective {
   background: #ede9fe;
   color: #6d28d9;
+}
+
+.assessment-origin-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.assessment-state-msg {
+  margin: 18px 0 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.assessment-state-msg.is-error {
+  color: #dc2626;
+  font-weight: 600;
 }
 
 .assessment-section-tag {
@@ -845,6 +1007,12 @@
   margin: 0 0 8px;
 }
 
+.assessment-submitted-banner__actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .assessment-submitted-banner button {
   padding: 5px 10px;
   border: 1px solid #16a34a;
@@ -854,6 +1022,13 @@
   cursor: pointer;
   font: inherit;
   font-size: 11.5px;
+  font-weight: 700;
+}
+
+.assessment-modal__error {
+  margin: 8px 0 0;
+  color: #dc2626;
+  font-size: 12.5px;
   font-weight: 700;
 }
 
