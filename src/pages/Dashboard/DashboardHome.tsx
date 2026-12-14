@@ -15,6 +15,7 @@ const adminMenus = [
   { id: 'signup-requests', title: '✅ 회원가입 승인', desc: '대기 중인 회원가입 신청을 확인하고 승인합니다.', color: '#0f766e', path: '/admin/signup-requests' },
   { id: 'audit-logs', title: '🛡️ 보안 감사 로그', desc: '관리자와 계정 보안 관련 주요 작업 이력을 확인합니다.', color: '#4338ca', path: '/admin/audit-logs' },
   { id: 'mini-game', title: '🎮 미니 게임', desc: 'Rogue Path Defense를 플레이하고 게임 밸런스를 점검합니다.', color: '#0891b2', path: '/mini-game/' },
+  { id: 'assessment', title: '📋 역량 평가', desc: '객관식·주관식 문항 풀이와 이동 흐름을 점검하는 역량 평가 틀입니다.', color: '#16a34a', path: '/admin/assessment' },
 ];
 
 type DashboardMenu = (typeof commonMenus)[number];
