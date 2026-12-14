@@ -121,35 +121,15 @@
   font-size: 10.5px;
 }
 
-.assessment-sidebar__filters {
+.assessment-sidebar__section-head {
   flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-}
-
-.assessment-filter-btn {
-  padding: 6px 4px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 7px;
-  color: #b4c3d6;
-  background: rgba(15, 23, 42, 0.35);
-  cursor: pointer;
-  font: inherit;
+  padding: 2px 4px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #94a3b8;
   font-size: 11px;
   font-weight: 700;
-  transition: border-color 0.15s, background-color 0.15s, color 0.15s;
-}
-
-.assessment-filter-btn:hover {
-  border-color: rgba(56, 189, 248, 0.5);
-  color: #f8fafc;
-}
-
-.assessment-filter-btn.is-active {
-  border-color: #38bdf8;
-  color: #ffffff;
-  background: rgba(14, 165, 233, 0.25);
 }
 
 .assessment-sidebar__list {
@@ -158,15 +138,8 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 7px;
   padding-right: 2px;
-}
-
-.assessment-sidebar__empty {
-  margin: 18px 8px;
-  color: #94a3b8;
-  font-size: 12px;
-  text-align: center;
 }
 
 .assessment-sidebar__item {
@@ -234,25 +207,24 @@
   color: #94a3b8;
 }
 
-.assessment-sidebar__item-badges {
+.assessment-sidebar__item-status {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 4px;
 }
 
-.assessment-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+.assessment-exam-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+  font-size: 10.5px;
+  font-weight: 700;
 }
 
-.assessment-dot--done {
-  background: #34d399;
-}
-
-.assessment-dot--flag {
-  background: #fbbf24;
+.assessment-exam-pill.is-done {
+  background: rgba(16, 185, 129, 0.24);
+  color: #6ee7b7;
 }
 
 .assessment-sidebar__footer {
@@ -332,6 +304,15 @@
 .assessment-sidebar-reopen:hover {
   border-color: #2563eb;
   color: #1d4ed8;
+}
+
+.assessment-exam-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
 }
 
 .assessment-q-badge {
@@ -434,27 +415,32 @@
   white-space: pre-line;
 }
 
-.assessment-reference-box {
-  margin-top: 20px;
-  padding: 14px 16px;
-  border: 1px dashed #cbd5e1;
+.assessment-code-wrap {
+  margin-top: 18px;
   border-radius: 10px;
-  background: #ffffff;
+  overflow: hidden;
+  border: 1px solid #1e293b;
+  background: #0f172a;
 }
 
-.assessment-reference-box__label {
-  display: inline-block;
-  margin-bottom: 6px;
-  color: #64748b;
-  font-size: 11.5px;
+.assessment-code-header {
+  padding: 6px 14px;
+  background: #1e293b;
+  color: #94a3b8;
+  font-size: 11px;
   font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.assessment-reference-box p {
+.assessment-code-block {
   margin: 0;
-  color: #475569;
+  padding: 14px 16px;
+  overflow-x: auto;
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 13.5px;
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
 /* ── Answer Area (Bottom of Center) ──────────────────────────────────────── */
@@ -539,15 +525,41 @@
   transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
 }
 
-.assessment-option-card:hover {
+.assessment-option-card:hover:not(:disabled) {
   border-color: #3b82f6;
   background: #eff6ff;
+}
+
+.assessment-option-card:disabled {
+  cursor: default;
 }
 
 .assessment-option-card.is-selected {
   border-color: #2563eb;
   background: #eff6ff;
   box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
+}
+
+.assessment-option-card.is-grade-correct {
+  border-color: #16a34a;
+  background: #f0fdf4;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.18);
+}
+
+.assessment-option-card.is-grade-correct .assessment-option-card__key {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.assessment-option-card.is-grade-wrong {
+  border-color: #dc2626;
+  background: #fef2f2;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.16);
+}
+
+.assessment-option-card.is-grade-wrong .assessment-option-card__key {
+  background: #dc2626;
+  color: #ffffff;
 }
 
 .assessment-option-card__key {
@@ -612,6 +624,54 @@
   font-size: 12px;
 }
 
+.assessment-review-box {
+  margin-top: 14px;
+  padding: 13px 15px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+}
+
+.assessment-review-box.is-correct {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.assessment-review-box.is-wrong {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.assessment-review-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.assessment-review-box.is-correct .assessment-review-box__head strong {
+  color: #15803d;
+}
+
+.assessment-review-box.is-wrong .assessment-review-box__head strong {
+  color: #b91c1c;
+}
+
+.assessment-review-box__head span {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.assessment-review-box p {
+  margin: 0;
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 /* ── Right Panel: Question Number Grid (Top) + Action Buttons (Bottom) ───── */
 .assessment-right-panel {
   min-height: 0;
@@ -654,6 +714,13 @@
   font-weight: 800;
 }
 
+.assessment-exam-desc {
+  margin: -4px 0 0;
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
 .assessment-number-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -681,10 +748,17 @@
   transform: translateY(-1px);
 }
 
-.assessment-num-btn.is-answered {
+.assessment-num-btn.is-answered,
+.assessment-num-btn.is-correct {
   border-color: #10b981;
   background: #d1fae5;
   color: #065f46;
+}
+
+.assessment-num-btn.is-wrong {
+  border-color: #f87171;
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 .assessment-num-btn.is-current {
@@ -739,6 +813,11 @@
 .assessment-legend__swatch.is-answered {
   border-color: #10b981;
   background: #d1fae5;
+}
+
+.assessment-legend__swatch.is-wrong {
+  border-color: #f87171;
+  background: #fee2e2;
 }
 
 .assessment-legend__swatch.is-flagged {
