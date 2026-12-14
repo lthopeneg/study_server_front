@@ -9,7 +9,9 @@ const DashboardLayout = () => {
     const { username, expiresAt, logout, extendSession } = useAuthStore();
     const navigate = useNavigate();
     const location = useLocation();
-    const isLearningPage = location.pathname.startsWith('/learning');
+    const isFullViewportPage =
+        location.pathname.startsWith('/learning') ||
+        location.pathname.startsWith('/admin/assessment');
 
     // 남은 시간을 초(Second) 단위로 저장하는 임시 State
     const [timeLeft, setTimeLeft] = useState<number>(0);
@@ -75,9 +77,9 @@ const DashboardLayout = () => {
             style={{
                 display: 'flex',
                 flexDirection: 'column',
-                height: isLearningPage ? '100dvh' : undefined,
+                height: isFullViewportPage ? '100dvh' : undefined,
                 minHeight: '100vh',
-                overflow: isLearningPage ? 'hidden' : undefined,
+                overflow: isFullViewportPage ? 'hidden' : undefined,
                 backgroundColor: '#f8fafc',
                 fontFamily: 'sans-serif',
             }}
@@ -92,13 +94,13 @@ const DashboardLayout = () => {
                     alignItems: 'center',
                     backgroundColor: 'white',
                     color: '#334155',
-                    padding: isLearningPage ? '0.45rem 1.4rem' : '1rem 2rem',
+                    padding: isFullViewportPage ? '0.45rem 1.4rem' : '1rem 2rem',
                     boxShadow: '0 2px 10px rgba(0,0,0,0.05)',
                     flexShrink: 0,
                 }}
             >
                 <Link to="/" style={{ color: '#38bdf8', textDecoration: 'none', fontSize: '1.5rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <img src={logoImg} alt="SECURECODE SPACE Logo" style={{ height: isLearningPage ? '54px' : '98px', width: 'auto', objectFit: 'contain' }} />
+                    <img src={logoImg} alt="SECURECODE SPACE Logo" style={{ height: isFullViewportPage ? '54px' : '98px', width: 'auto', objectFit: 'contain' }} />
                 </Link>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
@@ -130,11 +132,11 @@ const DashboardLayout = () => {
                 style={{
                     flex: 1,
                     minHeight: 0,
-                    padding: isLearningPage ? 0 : '2rem',
+                    padding: isFullViewportPage ? 0 : '2rem',
                     width: '100%',
                     boxSizing: 'border-box',
-                    display: isLearningPage ? 'flex' : undefined,
-                    overflow: isLearningPage ? 'hidden' : undefined,
+                    display: isFullViewportPage ? 'flex' : undefined,
+                    overflow: isFullViewportPage ? 'hidden' : undefined,
                 }}
             >
                 <Outlet />

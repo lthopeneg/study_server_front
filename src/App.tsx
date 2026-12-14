@@ -22,6 +22,7 @@ import MyPage from './pages/Dashboard/MyPage';
 import SignupRequests from './pages/Dashboard/SignupRequests';
 import AuditLogs from './pages/Dashboard/AuditLogs';
 import WeeklyNotes from './pages/Dashboard/ResearchNotes/WeeklyNotes';
+import CompetencyAssessment from './pages/Dashboard/Assessment/CompetencyAssessment';
 import logoImg from './assets/logo.png';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -181,6 +182,7 @@ function App() {
           <Route path="mypage" element={<MyPage />} />
           <Route path="admin/signup-requests" element={<AdminRoute><SignupRequests /></AdminRoute>} />
           <Route path="admin/audit-logs" element={<AdminRoute><AuditLogs /></AdminRoute>} />
+          <Route path="admin/assessment" element={<AdminRoute><CompetencyAssessment /></AdminRoute>} />
           <Route path="notes/research" element={<AdminRoute><WeeklyNotes /></AdminRoute>} />
           
         </Route>
