@@ -1,8 +1,8 @@
 import { loader } from '@monaco-editor/react';
-import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js';
-import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
-import 'monaco-editor/esm/vs/basic-languages/csharp/csharp.contribution.js';
-import 'monaco-editor/esm/vs/basic-languages/python/python.contribution.js';
+import * as monaco from 'monaco-editor/editor/editor.api.js';
+import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
+import 'monaco-editor/languages/definitions/csharp/register.js';
+import 'monaco-editor/languages/definitions/python/register.js';
 
 type MonacoWorkerScope = typeof globalThis & {
   MonacoEnvironment?: {
