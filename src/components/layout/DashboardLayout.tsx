@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { api } from '../../services/api';
 import logoImg from '../../assets/logo.png';
+
+const AUTO_REFRESH_COOLDOWN_MS = 60 * 1000;
+const SESSION_EXPIRES_STORAGE_KEY = 'scs_session_expires_at';
+const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as const;
 
 const DashboardLayout = () => {
     // Zustand 스토어에서 정보 꺼내오기
@@ -13,8 +17,18 @@ const DashboardLayout = () => {
         location.pathname.startsWith('/learning') ||
         location.pathname.startsWith('/admin/assessment');
 
-    // 남은 시간을 초(Second) 단위로 저장하는 임시 State
-    const [timeLeft, setTimeLeft] = useState<number>(0);
+    // 현재 시각을 1초마다 갱신해 남은 시간을 즉시 계산
+    const [nowMs, setNowMs] = useState<number>(() => Date.now());
+    const lastRefreshAtRef = useRef<number>(0);
+    const isRefreshingRef = useRef<boolean>(false);
+    const expiresAtRef = useRef<number | null>(expiresAt);
+
+    useEffect(() => {
+        expiresAtRef.current = expiresAt;
+        if (expiresAt && lastRefreshAtRef.current === 0) {
+            lastRefreshAtRef.current = Date.now();
+        }
+    }, [expiresAt]);
 
     const handleLogout = useCallback(async () => {
         try {
@@ -22,33 +36,134 @@ const DashboardLayout = () => {
         } catch (error) {
             console.error("로그아웃 에러:", error);
         } finally {
+            try {
+                window.localStorage.removeItem(SESSION_EXPIRES_STORAGE_KEY);
+            } catch {
+                // localStorage 접근 불가 환경 무시
+            }
             logout();
             navigate('/login');
         }
     }, [logout, navigate]);
 
-    // [1] 매 1초마다 남은 시간을 계산하는 핵심 로직
+    const applyExtendedSession = useCallback(
+        (nextExpiresAt: number) => {
+            extendSession(nextExpiresAt);
+            lastRefreshAtRef.current = Date.now();
+            setNowMs(Date.now());
+            try {
+                window.localStorage.setItem(SESSION_EXPIRES_STORAGE_KEY, String(nextExpiresAt));
+            } catch {
+                // localStorage 접근 불가 환경 무시
+            }
+        },
+        [extendSession],
+    );
+
+    // [1] 매 1초마다 남은 시간을 계산하고 만료 시 자동 로그아웃
     useEffect(() => {
         if (!expiresAt) return;
 
-        // 1초마다 실행되는 렌더링 타이머
         const timer = setInterval(() => {
             const now = Date.now();
-            const distance = Math.floor((expiresAt - now) / 1000); // 밀리초 -> 초 변환
+            setNowMs(now);
+            const distance = Math.floor((expiresAt - now) / 1000);
 
             if (distance <= 0) {
-                // 시간이 0초가 되면 즉시 타이머를 멈추고 강제 로그아웃
                 clearInterval(timer);
-                handleLogout();
-                alert("보안을 위해 30분 세션이 만료되어 자동 로그아웃 되었습니다.");
-            } else {
-                setTimeLeft(distance);
+                void handleLogout();
+                alert("보안을 위해 30분 동안 활동이 없어 세션이 만료되었습니다.");
             }
         }, 1000);
 
-        // 컴포넌트가 꺼질 때(페이지 이동 등) 메모리 누수를 방지하기 위해 타이머 찌꺼기 제거
         return () => clearInterval(timer);
-    }, [expiresAt, handleLogout]); // expiresAt 값이 바뀔 때마다(로그인/연장 누를 때마다) 타이머 새로고침
+    }, [expiresAt, handleLogout]);
+
+    // [2] 수동 연장 및 활동 기반 자동 연장 통신 함수
+    const refreshSession = useCallback(
+        async (manual: boolean) => {
+            if (isRefreshingRef.current) return;
+            const currentExpiresAt = expiresAtRef.current;
+            if (!currentExpiresAt || currentExpiresAt <= Date.now()) return;
+
+            if (!manual) {
+                if (document.visibilityState !== 'visible') return;
+                if (Date.now() - lastRefreshAtRef.current < AUTO_REFRESH_COOLDOWN_MS) return;
+            }
+
+            isRefreshingRef.current = true;
+            try {
+                const response = await api.post('/api/refresh');
+                if (
+                    response.data.status === 'success' &&
+                    typeof response.data.expires_at === 'number'
+                ) {
+                    applyExtendedSession(response.data.expires_at);
+                }
+            } catch (error) {
+                lastRefreshAtRef.current = Date.now();
+                console.error("연장 에러:", error);
+                if (manual) {
+                    alert("세션 연장에 실패했습니다. 다시 로그인해주세요.");
+                    void handleLogout();
+                }
+            } finally {
+                isRefreshingRef.current = false;
+            }
+        },
+        [applyExtendedSession, handleLogout],
+    );
+
+    // [3] 사용자 활동(클릭·키 입력·스크롤·터치·탭 복귀) 감지 시 최소 1분 간격으로 자동 연장
+    useEffect(() => {
+        if (!expiresAt) return;
+
+        const onUserActivity = () => {
+            void refreshSession(false);
+        };
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'visible') {
+                void refreshSession(false);
+            }
+        };
+
+        ACTIVITY_EVENTS.forEach((eventName) => {
+            window.addEventListener(eventName, onUserActivity, { passive: true, capture: true });
+        });
+        document.addEventListener('visibilitychange', onVisibilityChange);
+
+        return () => {
+            ACTIVITY_EVENTS.forEach((eventName) => {
+                window.removeEventListener(eventName, onUserActivity, { capture: true });
+            });
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+        };
+    }, [expiresAt, refreshSession]);
+
+    // [4] 페이지 이동도 활동으로 간주해 자동 연장 확인
+    useEffect(() => {
+        const timerId = window.setTimeout(() => {
+            void refreshSession(false);
+        }, 0);
+        return () => window.clearTimeout(timerId);
+    }, [location.pathname, refreshSession]);
+
+    // [5] 같은 브라우저의 다른 탭에서 연장한 만료 시각을 동기화
+    useEffect(() => {
+        const onStorage = (event: StorageEvent) => {
+            if (event.key !== SESSION_EXPIRES_STORAGE_KEY || !event.newValue) return;
+            const parsed = Number(event.newValue);
+            if (Number.isFinite(parsed) && parsed > (expiresAtRef.current ?? 0)) {
+                extendSession(parsed);
+                lastRefreshAtRef.current = Date.now();
+                setNowMs(Date.now());
+            }
+        };
+        window.addEventListener('storage', onStorage);
+        return () => window.removeEventListener('storage', onStorage);
+    }, [extendSession]);
+
+    const timeLeft = expiresAt ? Math.max(0, Math.floor((expiresAt - nowMs) / 1000)) : 0;
 
     // 초(sec)를 분:초(MM:SS) 포맷으로 예쁘게 바꿔주는 함수
     const formatTime = (seconds: number) => {
@@ -57,19 +172,8 @@ const DashboardLayout = () => {
         return `${m}:${s}`;
     };
 
-    // [2] 연장 버튼 클릭 시 실행되는 통신 함수
-    const handleExtend = async () => {
-        try {
-            const response = await api.post('/api/refresh');
-            if (response.data.status === 'success') {
-                // 백엔드에서 받은 새로운 만료 시각(30분 뒤)으로 스토어 업데이트
-                extendSession(response.data.expires_at);
-            }
-        } catch (error) {
-            console.error("연장 에러:", error);
-            alert("세션 연장에 실패했습니다. 다시 로그인해주세요.");
-            handleLogout();
-        }
+    const handleExtend = () => {
+        void refreshSession(true);
     };
 
     return (
@@ -106,8 +210,11 @@ const DashboardLayout = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
                     <span style={{ fontSize: '0.9rem' }}>환영합니다, <strong>{username}</strong>님!</span>
 
-                    {/* 타이머 및 연장 버튼 UI (시간이 5분 미만이면 글씨가 빨간색으로 변함) */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#f1f5f9', padding: '0.3rem 0.8rem', borderRadius: '20px' }}>
+                    {/* 타이머 및 연장 버튼 UI (활동 시 자동 연장, 5분 미만이면 빨간색) */}
+                    <div
+                        title="클릭·입력·스크롤·페이지 이동 시 30분으로 자동 연장됩니다."
+                        style={{ display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#f1f5f9', padding: '0.3rem 0.8rem', borderRadius: '20px' }}
+                    >
                         <span style={{ fontWeight: 'bold', color: timeLeft < 300 ? '#ef4444' : '#10b981', fontFamily: 'monospace', fontSize: '1.1rem' }}>
                             {formatTime(timeLeft)}
                         </span>
