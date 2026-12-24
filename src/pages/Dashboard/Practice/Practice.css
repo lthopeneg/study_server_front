@@ -643,10 +643,67 @@
     grid-template-columns: minmax(0, 1fr);
 }
 
-.problem-create-grid.ai-settings label small {
+.problem-create-grid.ai-settings label small,
+.problem-create-grid.ai-settings .ai-fixed-model-field small {
     color: #64748b;
     font-size: 0.78rem;
     line-height: 1.45;
+}
+
+.ai-fixed-model-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.ai-fixed-model-field > span {
+    color: #64748b;
+    font-size: 0.74rem;
+    font-weight: 800;
+}
+
+.ai-fixed-model-box {
+    display: flex;
+    min-height: 2.55rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    color: #1e293b;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    box-sizing: border-box;
+    font-size: 0.85rem;
+}
+
+.ai-fixed-model-box em {
+    padding: 0.16rem 0.5rem;
+    color: #047857;
+    background: #d1fae5;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-style: normal;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.ai-referenced-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #e2e8f0;
+    color: #475569;
+    font-size: 0.78rem;
+    line-height: 1.5;
+}
+
+.ai-referenced-notes strong {
+    color: #334155;
+    font-size: 0.76rem;
 }
 
 .problem-create-grid.ai-settings .ai-prompt-field textarea {

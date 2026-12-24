@@ -170,6 +170,14 @@ const CreateProblemForm = () => {
     );
 };
 
+const DEFAULT_FIXED_MODEL = 'gpt-6.1-terra';
+
+const formatFixedModelLabel = (modelId: string) => (
+    modelId === DEFAULT_FIXED_MODEL
+        ? 'GPT-6.1 Terra (gpt-6.1-terra)'
+        : modelId
+);
+
 const AiCreationFields = ({ language, majorTopic, minorTopic, difficulty }: {
     language: PracticeLanguage;
     majorTopic: string;
@@ -179,7 +187,8 @@ const AiCreationFields = ({ language, majorTopic, minorTopic, difficulty }: {
     const [minimumFiles, setMinimumFiles] = useState(3);
     const [targetBlankCount, setTargetBlankCount] = useState(3);
     const [referenceScope, setReferenceScope] = useState<'latest' | 'all'>('latest');
-    const [model, setModel] = useState<'gpt-5.6-luna' | 'gpt-5.6-terra' | 'gpt-5.6-sol'>('gpt-5.6-luna');
+    const [resolvedModel, setResolvedModel] = useState(DEFAULT_FIXED_MODEL);
+    const [referencedNotes, setReferencedNotes] = useState<string[]>([]);
     const [scenario, setScenario] = useState('');
     const [extraRequest, setExtraRequest] = useState('');
     const [generatedVariants, setGeneratedVariants] = useState<GeneratedVariant[] | null>(null);
@@ -216,12 +225,17 @@ const AiCreationFields = ({ language, majorTopic, minorTopic, difficulty }: {
                 minimum_files: minimumFiles,
                 target_blank_count: targetBlankCount,
                 reference_scope: referenceScope,
-                model,
                 scenario,
                 extra_request: extraRequest,
             });
             setScenario(response.data.data.scenario);
             setExtraRequest(response.data.data.extra_request);
+            if (typeof response.data.data.model === 'string' && response.data.data.model.trim()) {
+                setResolvedModel(response.data.data.model.trim());
+            }
+            if (Array.isArray(response.data.data.referenced_notes)) {
+                setReferencedNotes(response.data.data.referenced_notes);
+            }
             setMessage('시나리오와 추가 요청사항을 작성했습니다. 내용을 확인한 뒤 문제를 생성해주세요.');
         } catch (error: unknown) {
             const responseMessage = typeof error === 'object' && error !== null && 'response' in error
@@ -255,7 +269,6 @@ const AiCreationFields = ({ language, majorTopic, minorTopic, difficulty }: {
                 minimum_files: minimumFiles,
                 target_blank_count: targetBlankCount,
                 reference_scope: referenceScope,
-                model,
                 scenario,
                 extra_request: extraRequest,
                 repair_draft: failedDraft?.draft,
@@ -266,6 +279,12 @@ const AiCreationFields = ({ language, majorTopic, minorTopic, difficulty }: {
             setGeneratedVariants(response.data.data.variants);
             setResolvedProjectType(response.data.data.project_type ?? null);
             setQualityReport(response.data.data.quality_report ?? null);
+            if (typeof response.data.data.model === 'string' && response.data.data.model.trim()) {
+                setResolvedModel(response.data.data.model.trim());
+            }
+            if (Array.isArray(response.data.data.referenced_notes)) {
+                setReferencedNotes(response.data.data.referenced_notes);
+            }
             setFailedGeneration(null);
             setGenerationKey((current) => current + 1);
             setIsGeneratedModalOpen(true);
@@ -402,17 +421,16 @@ const AiCreationFields = ({ language, majorTopic, minorTopic, difficulty }: {
                     의미 있는 빈칸 {targetBlankCount}개를 목표로 하며, 억지로 만들기 어려우면 더 적게 생성될 수 있습니다.
                 </small>
             </label>
-            <label>
+            <div className="ai-fixed-model-field">
                 <span>LLM 모델</span>
-                <select
-                    value={model}
-                    onChange={(event) => setModel(event.target.value as typeof model)}
-                >
-                    <option value="gpt-5.6-luna">GPT-5.6 Luna · 기본/빠른 처리</option>
-                    <option value="gpt-5.6-terra">GPT-5.6 Terra · 균형형</option>
-                    <option value="gpt-5.6-sol">GPT-5.6 Sol · 품질 우선</option>
-                </select>
-            </label>
+                <div className="ai-fixed-model-box" aria-live="polite">
+                    <strong>{formatFixedModelLabel(resolvedModel)}</strong>
+                    <em>서버 고정 모델</em>
+                </div>
+                <small>
+                    시나리오 작성, 문제 생성, 자동 수정 및 독립 검수에 서버 고정 단일 모델을 사용합니다.
+                </small>
+            </div>
             <label className="wide ai-prompt-field">
                 <span>문제 시나리오</span>
                 <textarea value={scenario} onChange={(event) => setScenario(event.target.value)} maxLength={5000} rows={5} placeholder="AI가 문제에 사용할 서비스 상황과 기능을 입력하세요" />
@@ -539,6 +557,12 @@ const AiCreationFields = ({ language, majorTopic, minorTopic, difficulty }: {
                                 </li>
                             ))}
                         </ul>
+                        {referencedNotes.length > 0 && (
+                            <div className="ai-referenced-notes">
+                                <strong>참고 연구노트 ({referencedNotes.length}건)</strong>
+                                <span>{referencedNotes.join(', ')}</span>
+                            </div>
+                        )}
                     </section>
                 )}
                 <ProblemFileEditor
