@@ -117,7 +117,7 @@ jobs:
             VERIFIED=false
             while [ "$ATTEMPT" -lt 12 ]; do
               ATTEMPT=$((ATTEMPT + 1))
-              if RESPONSE="$(curl -fsS --max-time 5 https://scspace.duckdns.org/version.json 2>/dev/null)" \
+              if RESPONSE="$(curl -fsS --max-time 5 https://study.opegdev.com/version.json 2>/dev/null)" \
                 && printf '%s' "$RESPONSE" | grep -Eq '"revision"[[:space:]]*:[[:space:]]*"${{ github.sha }}"'; then
                 VERIFIED=true
                 break
@@ -125,7 +125,7 @@ jobs:
               sleep 3
             done
             test "$VERIFIED" = true
-            test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 https://scspace.duckdns.org/mini-game/)" = 401
+            test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 https://study.opegdev.com/mini-game/)" = 401
 
             # 6. 사용하지 않는 잉여 도커 이미지 및 캐시 청소 (서버 용량 확보)
             docker image prune -f
